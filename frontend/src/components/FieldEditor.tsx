@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import type { CondExpr, Definition, FieldDef, FieldOption, FieldType } from "../types";
+import type { CondExpr, Definition, FieldDef, FieldOption, FieldType, RemoteBinding } from "../types";
+import { api } from "../api";
+import type { CatalogManifest } from "../types";
 
 const TYPE_LABELS: Record<FieldType, string> = {
   text: "文本",
   boolean: "布尔（是/否）",
   single_select: "单选",
   decimal: "十进制定点数字",
+  remote_options: "远程目录选项（依赖父字段）",
 };
 
 let seq = 0;
@@ -225,6 +228,16 @@ function LeafEditor({
           ))}
         </select>
       )}
+      {cond.kind === "equals" && ref?.type === "remote_options" && (
+        <input
+          type="text"
+          className="mono"
+          value={String(cond.operand ?? "")}
+          onChange={(e) => onChange({ ...cond, operand: e.target.value })}
+          placeholder="目录选项身份 id，如 SP-A-001"
+          title="远程选项按稳定身份比较，不按显示名"
+        />
+      )}
       {cond.kind === "equals" && (ref?.type === "text" || !ref) && (
         <input
           type="text"
@@ -296,6 +309,16 @@ export function FieldEditor({
                   patch.options = [{ value: "opt1", label: "选项一" }];
                 }
                 if (t === "decimal" && field.scale == null) patch.scale = 2;
+                if (t === "remote_options" && !field.remote) {
+                  patch.remote = {
+                    catalogId: "service-points",
+                    parentFieldId: "",
+                    mode: "parallel",
+                    candidatePages: 3,
+                    maxRetries: 2,
+                    timeoutMs: 9000,
+                  };
+                }
                 onChange({ ...field, ...patch });
               }}
             >
@@ -386,6 +409,10 @@ export function FieldEditor({
           </div>
         )}
 
+        {field.type === "remote_options" && field.remote && (
+          <RemoteBindingEditor field={field} fields={fields} onChange={update} />
+        )}
+
         <div>
           <div className="row between" style={{ marginBottom: 6 }}>
             <label className="field-label" style={{ margin: 0 }}>
@@ -419,6 +446,118 @@ export function FieldEditor({
   );
 }
 
+function clampInt(raw: string, min: number, max: number, fallback: number): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+function RemoteBindingEditor({
+  field,
+  fields,
+  onChange,
+}: {
+  field: FieldDef;
+  fields: FieldDef[];
+  onChange: (patch: Partial<FieldDef>) => void;
+}) {
+  const rb = field.remote as RemoteBinding;
+  const [catalogs, setCatalogs] = useState<CatalogManifest[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api
+      .catalogs()
+      .then((r) => alive && setCatalogs(r.catalogs))
+      .catch(() => alive && setCatalogs([]));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const patch = (p: Partial<RemoteBinding>) => onChange({ remote: { ...rb, ...p } });
+  const parentOptions = fields.filter((f) => f.id !== field.id);
+
+  return (
+    <div className="remote-bind">
+      <label className="field-label">固定目录绑定（协议 catalog-page-v1 · 仅可选择服务端已注册目录，不拼接任意 URL、不执行代码）</label>
+      <div className="field-grid">
+        <div>
+          <label className="field-label">目录 catalogId</label>
+          {catalogs && catalogs.length > 0 ? (
+            <select value={rb.catalogId} onChange={(e) => patch({ catalogId: e.target.value })}>
+              {catalogs.map((c) => (
+                <option key={c.catalogId} value={c.catalogId}>
+                  {c.title}（{c.catalogId} · 当前 {c.activeVersion}）
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              type="text"
+              className="mono"
+              value={rb.catalogId}
+              onChange={(e) => patch({ catalogId: e.target.value })}
+              placeholder="service-points"
+            />
+          )}
+        </div>
+        <div>
+          <label className="field-label">父字段（过滤值来源，须为单选）</label>
+          <select value={rb.parentFieldId} onChange={(e) => patch({ parentFieldId: e.target.value })}>
+            <option value="">选择父字段…</option>
+            {parentOptions.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.label}（{TYPE_LABELS[f.type]}）
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="field-label">加载组织</label>
+          <select value={rb.mode ?? "parallel"} onChange={(e) => patch({ mode: e.target.value as RemoteBinding["mode"] })}>
+            <option value="parallel">并行候选页 · 按游标合并</option>
+            <option value="serial">串行逐页 · 少在途请求</option>
+          </select>
+        </div>
+        <div>
+          <label className="field-label">候选页数</label>
+          <input
+            type="number"
+            min={1}
+            max={12}
+            value={rb.candidatePages ?? 3}
+            onChange={(e) => patch({ candidatePages: clampInt(e.target.value, 1, 12, 3) })}
+          />
+        </div>
+        <div>
+          <label className="field-label">每页额外重试</label>
+          <input
+            type="number"
+            min={0}
+            max={5}
+            value={rb.maxRetries ?? 2}
+            onChange={(e) => patch({ maxRetries: clampInt(e.target.value, 0, 5, 2) })}
+          />
+        </div>
+        <div>
+          <label className="field-label">单页超时 ms</label>
+          <input
+            type="number"
+            min={500}
+            max={60000}
+            step={500}
+            value={rb.timeoutMs ?? 9000}
+            onChange={(e) => patch({ timeoutMs: clampInt(e.target.value, 500, 60000, 9000) })}
+          />
+        </div>
+      </div>
+      <p className="hint" style={{ marginBottom: 0 }}>
+        一次加载固定「父字段有效值 + 目录版本」；页可独立请求、逐页重试且不重复项目；显示名相同仍按身份区分；
+        父字段改变立即把本字段置为待重选；提交时目录端按同版本与父答案权威复核，版本退役会明确要求重选，不用同名项代替。
+      </p>
+    </div>
+  );
+}
+
 export function makeField(type: FieldType, position: number): FieldDef {
   const base: FieldDef = {
     id: newFieldId(type),
@@ -430,6 +569,16 @@ export function makeField(type: FieldType, position: number): FieldDef {
   };
   if (type === "single_select") base.options = [{ value: "opt1", label: "选项一" }];
   if (type === "decimal") base.scale = 2;
+  if (type === "remote_options") {
+    base.remote = {
+      catalogId: "service-points",
+      parentFieldId: "",
+      mode: "parallel",
+      candidatePages: 3,
+      maxRetries: 2,
+      timeoutMs: 9000,
+    };
+  }
   return base;
 }
 

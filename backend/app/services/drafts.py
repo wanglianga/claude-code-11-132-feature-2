@@ -24,6 +24,7 @@ def _draft_out(row: dict, version: dict) -> dict:
         "versionRevision": version["revision"],
         "answers": _answers_to_input(version["definition"], row["answers"] or {}),
         "stash": row["stash"],
+        "catalogClaims": row.get("catalog_claims") or {},
         "revision": row["revision"],
         "createdBy": row["created_by"],
         "createdAt": str(row["created_at"]),
@@ -31,7 +32,7 @@ def _draft_out(row: dict, version: dict) -> dict:
     }
 
 
-def create_draft(version_id, answers, stash, username):
+def create_draft(version_id, answers, stash, catalog_claims, username):
     version = forms_svc.get_version_raw(version_id)
     definition = version["definition"]
     did = uuid.uuid4()
@@ -41,19 +42,20 @@ def create_draft(version_id, answers, stash, username):
     with get_pool().connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "INSERT INTO draft (id, form_id, version_id, answers, stash, revision, created_by) "
-                "VALUES (%s,%s,%s,%s,%s,0,%s)",
+                "INSERT INTO draft (id, form_id, version_id, answers, stash, catalog_claims, revision, created_by) "
+                "VALUES (%s,%s,%s,%s,%s,%s,0,%s)",
                 (
                     str(did),
                     version["formId"],
                     version["id"],
                     json.dumps(stored, ensure_ascii=False, default=str),
                     json.dumps(stash or {}, ensure_ascii=False, default=str),
+                    json.dumps(catalog_claims or {}, ensure_ascii=False, default=str),
                     username,
                 ),
             )
             cur.execute(
-                "SELECT id, form_id, version_id, answers, stash, revision, created_by, created_at, updated_at "
+                "SELECT id, form_id, version_id, answers, stash, catalog_claims, revision, created_by, created_at, updated_at "
                 "FROM draft WHERE id=%s",
                 (str(did),),
             )
@@ -107,7 +109,7 @@ def get_draft(draft_id: str, evaluate: bool = True) -> dict:
     with get_pool().connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT id, form_id, version_id, answers, stash, revision, created_by, created_at, updated_at "
+                "SELECT id, form_id, version_id, answers, stash, catalog_claims, revision, created_by, created_at, updated_at "
                 "FROM draft WHERE id=%s",
                 (draft_id,),
             )
@@ -124,7 +126,7 @@ def get_draft(draft_id: str, evaluate: bool = True) -> dict:
     return out
 
 
-def save_draft(draft_id, expected_revision, answers, stash):
+def save_draft(draft_id, expected_revision, answers, stash, catalog_claims=None):
     current = get_draft(draft_id, evaluate=False)
     if current["revision"] != expected_revision:
         raise HTTPException(
@@ -137,14 +139,16 @@ def save_draft(draft_id, expected_revision, answers, stash):
         )
     version = forms_svc.get_version_raw(current["versionId"])
     stored = _canonical_answers(version["definition"], answers or {})
+    claims = catalog_claims if catalog_claims is not None else current.get("catalogClaims") or {}
     with get_pool().connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "UPDATE draft SET answers=%s, stash=%s, revision=revision+1, updated_at=now() "
+                "UPDATE draft SET answers=%s, stash=%s, catalog_claims=%s, revision=revision+1, updated_at=now() "
                 "WHERE id=%s AND revision=%s",
                 (
                     json.dumps(stored, ensure_ascii=False, default=str),
                     json.dumps(stash or {}, ensure_ascii=False, default=str),
+                    json.dumps(claims or {}, ensure_ascii=False, default=str),
                     draft_id,
                     expected_revision,
                 ),

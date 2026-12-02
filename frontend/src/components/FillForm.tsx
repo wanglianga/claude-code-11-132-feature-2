@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { Evaluation } from "../types";
 import type { Definition } from "../engine";
 import { FieldControl, EffectiveTable } from "./FieldControl";
+import { RemoteOptionsField } from "./RemoteOptionsField";
 import type { useFillSession } from "../hooks/useFillSession";
 
 interface Props {
@@ -13,7 +14,7 @@ interface Props {
 }
 
 export function FillForm({ definition, session, submittedErrors, disabled, showStash = true }: Props) {
-  const { answers, setAnswer, local, stash, restoreStashed } = session;
+  const { answers, setAnswer, local, stash, restoreStashed, catalogClaims, setCatalogClaim } = session;
   const errorByField = useMemo(() => {
     const m: Record<string, { code: string; message: string }> = {};
     for (const e of local.errors) m[e.fieldId] = e;
@@ -49,13 +50,26 @@ export function FillForm({ definition, session, submittedErrors, disabled, showS
                   <span className="field-meta">{f.id}</span>
                 </label>
                 <div style={{ marginTop: 7 }}>
-                  <FieldControl
-                    field={f}
-                    value={raw ?? null}
-                    onChange={(v) => setAnswer(f.id, v)}
-                    invalid={!!err}
-                    disabled={disabled}
-                  />
+                  {f.type === "remote_options" && f.remote ? (
+                    <RemoteOptionsField
+                      field={f}
+                      value={raw ?? null}
+                      claim={catalogClaims?.[f.id] ?? null}
+                      parentValue={answers[f.remote.parentFieldId] ?? null}
+                      parentLabel={definition.fields.find((p) => p.id === f.remote!.parentFieldId)?.label}
+                      onChange={(v) => setAnswer(f.id, v)}
+                      onClaim={(c) => setCatalogClaim(f.id, c)}
+                      disabled={disabled}
+                    />
+                  ) : (
+                    <FieldControl
+                      field={f}
+                      value={raw ?? null}
+                      onChange={(v) => setAnswer(f.id, v)}
+                      invalid={!!err}
+                      disabled={disabled}
+                    />
+                  )}
                 </div>
                 {err && (
                   <div className="field-error">

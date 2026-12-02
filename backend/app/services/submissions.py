@@ -8,6 +8,7 @@ import uuid
 from fastapi import HTTPException
 
 from ..core import engine as eng
+from ..catalog import service as catalog_svc
 from ..db import get_pool
 from . import drafts as drafts_svc
 from . import forms as forms_svc
@@ -30,7 +31,8 @@ def _payload_hash(version_id, draft_revision, answers, stash) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-def submit(draft_id, request_no, draft_revision, answers, stash, username, claimed_version_id=None):
+def submit(draft_id, request_no, draft_revision, answers, stash, username, claimed_version_id=None,
+           catalog_claims=None):
     draft = drafts_svc.get_draft(draft_id, evaluate=False)
     version = forms_svc.get_version_raw(draft["versionId"])
     payload_hash = _payload_hash(draft["versionId"], draft_revision, answers, stash)
@@ -101,13 +103,23 @@ def submit(draft_id, request_no, draft_revision, answers, stash, username, claim
     # Server-side re-evaluation of the submitted answers against the immutable version.
     # Client-provided hidden answers are dropped by the engine (ignoredHidden).
     result = eng.evaluate(version["definition"], answers or {}, plan=plan)
-    if result["errors"]:
+
+    # Authoritative remote-catalog re-check for every visible remote_options field:
+    # same pinned catalog version + the engine's authoritative parent answer + the
+    # submitted identity. Retired versions / forged ids / cross-city ids / stale
+    # parent pins all produce field-level errors and block the submission.
+    catalog_errors = catalog_svc.verify_claims_for_definition(
+        version["definition"], result["visible"], result["effective"], catalog_claims or {}
+    )
+    all_errors = list(result["errors"]) + catalog_errors
+    if all_errors:
         raise HTTPException(
             422,
             {
                 "code": "validation_failed",
-                "message": "提交未通过服务端校验",
-                "errors": result["errors"],
+                "message": "提交未通过服务端校验（含远程目录权威复核）",
+                "errors": all_errors,
+                "catalogErrors": catalog_errors,
                 "effective": eng.present_result(version["definition"], result)["effective"],
             },
         )

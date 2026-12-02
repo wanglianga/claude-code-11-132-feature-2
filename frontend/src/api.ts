@@ -1,3 +1,5 @@
+import type { CatalogManifest, CatalogPage, CatalogVerifyResult } from "./types";
+
 const BASE = import.meta.env.VITE_API_BASE ?? "/api";
 
 export class ApiError extends Error {
@@ -42,7 +44,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  meta: () => request<{ agency: string; noticeNo: string; engine: string; sampleFormId: string }>("/meta"),
+  meta: () =>
+    request<{
+      agency: string;
+      noticeNo: string;
+      engine: string;
+      sampleFormId: string;
+      catalogFormId: string;
+      catalogProtocol: string;
+    }>("/meta"),
   accounts: () => request<{ accounts: import("./types").Account[] }>("/accounts"),
   me: () => request<{ username: string; displayName: string; role: string }>("/me"),
   forms: () => request<{ forms: import("./types").FormSummary[] }>("/forms"),
@@ -72,12 +82,33 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ answers }),
     }),
-  createDraft: (body: { versionId: string; answers: Record<string, unknown>; stash?: Record<string, unknown> }) =>
-    request<import("./types").Draft>("/drafts", { method: "POST", body: JSON.stringify(body) }),
+  createDraft: (body: {
+    versionId: string;
+    answers: Record<string, unknown>;
+    stash?: Record<string, unknown>;
+    catalogClaims?: Record<string, import("./types").CatalogClaim>;
+  }) => request<import("./types").Draft>("/drafts", { method: "POST", body: JSON.stringify(body) }),
   draft: (id: string) => request<import("./types").Draft>(`/drafts/${id}`),
-  saveDraft: (id: string, body: { expectedRevision: number; answers: Record<string, unknown>; stash: Record<string, unknown> }) =>
-    request<import("./types").Draft>(`/drafts/${id}`, { method: "PUT", body: JSON.stringify(body) }),
-  submit: (id: string, body: { requestNo: string; draftRevision: number; versionId?: string; answers: Record<string, unknown>; stash: Record<string, unknown> }) =>
+  saveDraft: (
+    id: string,
+    body: {
+      expectedRevision: number;
+      answers: Record<string, unknown>;
+      stash: Record<string, unknown>;
+      catalogClaims?: Record<string, import("./types").CatalogClaim>;
+    },
+  ) => request<import("./types").Draft>(`/drafts/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  submit: (
+    id: string,
+    body: {
+      requestNo: string;
+      draftRevision: number;
+      versionId?: string;
+      answers: Record<string, unknown>;
+      stash: Record<string, unknown>;
+      catalogClaims?: Record<string, import("./types").CatalogClaim>;
+    },
+  ) =>
     request<{
       submissionId: string;
       idempotentReplay: boolean;
@@ -104,4 +135,47 @@ export const api = {
     request<{ runs: { id: string; mode: string; fills: number; branches: number; totalMs: number; perFillMs: number; createdAt: string }[] }>(
       "/bench",
     ),
+
+  // ------------------------------------------------------- fixed catalog protocol
+  catalogs: () => request<{ protocol: string; catalogs: CatalogManifest[] }>("/catalogs"),
+  catalogManifest: (catalogId: string) =>
+    request<CatalogManifest>(`/catalogs/${encodeURIComponent(catalogId)}`),
+  catalogPage: (
+    p: { catalogId: string; filter: string; page: number; version?: string; simId?: string },
+    signal?: AbortSignal,
+  ) => {
+    const q = new URLSearchParams({ filter: p.filter, page: String(p.page) });
+    if (p.version) q.set("version", p.version);
+    if (p.simId) q.set("simId", p.simId);
+    return request<CatalogPage>(
+      `/catalogs/${encodeURIComponent(p.catalogId)}/pages?${q.toString()}`,
+      { signal },
+    );
+  },
+  catalogVerify: (body: { catalogId: string; filter: string; version?: string; optionId: string }) =>
+    request<CatalogVerifyResult>(`/catalogs/${encodeURIComponent(body.catalogId)}/verify`, {
+      method: "POST",
+      body: JSON.stringify({ filter: body.filter, version: body.version, optionId: body.optionId }),
+    }),
+
+  // ------------------------------------------------------------- local sim controls
+  simCreateScript: (body: {
+    catalogId: string;
+    preset?: string;
+    rules?: Record<string, { delayMs?: number; failAttempts?: number; httpError?: number; duplicateItems?: boolean }>;
+  }) =>
+    request<{ simId: string; catalogId: string; preset?: string; rules: Record<string, unknown> }>(
+      "/catalog-sim/scripts",
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+  simReset: () => request<{ ok: boolean; state: unknown }>("/catalog-sim/reset", { method: "POST" }),
+  simState: () => request<unknown>("/catalog-sim/state"),
+  simSetVersions: (
+    catalogId: string,
+    body: { activeVersion?: string; activateVersion?: string; retireVersion?: string; retireVersions?: string[] },
+  ) =>
+    request<CatalogManifest>(`/catalog-sim/catalogs/${encodeURIComponent(catalogId)}/versions`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
 };

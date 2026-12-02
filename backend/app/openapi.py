@@ -7,6 +7,8 @@ TAGS = [
     {"name": "engine", "description": "条件求值：服务端复核、编译计划重建、性能对照"},
     {"name": "drafts", "description": "草稿：绑定版本、乐观锁保存、隐藏字段暂存"},
     {"name": "submissions", "description": "正式提交：幂等请求号、服务端复核、列表"},
+    {"name": "catalog", "description": "依赖式远程选项固定目录协议 catalog-page-v1：分页/版本/资格/权威复核（项目本地目录，无外部账号）"},
+    {"name": "catalog-sim", "description": "本地故障注入模拟控制：可控延迟、乱序、逐页失败重试、重复回包与目录换版退役（仅演示/测试）"},
 ]
 
 

@@ -1,7 +1,8 @@
 // Client-side conditional form engine — must match backend semantics exactly.
 import { DecimalError, formatMinor, parseMinor } from "./decimal";
+import type { RemoteBinding } from "./types";
 
-export type FieldType = "text" | "boolean" | "single_select" | "decimal";
+export type FieldType = "text" | "boolean" | "single_select" | "decimal" | "remote_options";
 
 export interface FieldOption {
   value: string;
@@ -25,6 +26,7 @@ export interface FieldDef {
   condition: CondExpr | null;
   options?: FieldOption[];
   scale?: number;
+  remote?: RemoteBinding;
 }
 
 export interface Definition {
@@ -56,6 +58,13 @@ function canonical(field: FieldDef, raw: unknown): { ok: boolean; value: Value; 
     case "single_select":
       if (typeof raw !== "string" || !(field.options ?? []).some((o) => o.value === raw))
         return { ok: false, value: null, code: "select_value", message: "选项值不在该字段的可选列表中" };
+      return { ok: true, value: raw };
+    case "remote_options":
+      // Logical value is the catalog option identity. Catalog membership /
+      // eligibility / version are enforced by the catalog service at load and by
+      // the server authoritative re-check at submit.
+      if (typeof raw !== "string" || raw.trim() === "" || raw.length > 96)
+        return { ok: false, value: null, code: "remote_value", message: "远程选项字段只接受目录选项身份" };
       return { ok: true, value: raw };
     case "decimal":
       try {

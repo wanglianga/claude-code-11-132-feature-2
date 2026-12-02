@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Draft, Evaluation } from "../types";
+import type { CatalogClaim, Draft, Evaluation } from "../types";
 import { evaluate, type Definition } from "../engine";
 import { api } from "../api";
 
@@ -17,6 +17,7 @@ export function useFillSession(draftId: string, definition: Definition) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [stash, setStash] = useState<Record<string, unknown>>({});
+  const [catalogClaims, setCatalogClaims] = useState<Record<string, CatalogClaim>>({});
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -28,6 +29,7 @@ export function useFillSession(draftId: string, definition: Definition) {
     const d = await api.draft(draftId);
     setDraft(d);
     setAnswers(d.answers ?? {});
+    setCatalogClaims(d.catalogClaims ?? {});
     setRevision(d.revision);
     const ls = loadStash(d.id);
     setStash(Object.keys(ls).length ? ls : d.stash ?? {});
@@ -42,6 +44,7 @@ export function useFillSession(draftId: string, definition: Definition) {
         if (!alive) return;
         setDraft(d);
         setAnswers(d.answers ?? {});
+        setCatalogClaims(d.catalogClaims ?? {});
         setRevision(d.revision);
         const ls = loadStash(d.id);
         setStash(Object.keys(ls).length ? ls : d.stash ?? {});
@@ -92,6 +95,15 @@ export function useFillSession(draftId: string, definition: Definition) {
     [],
   );
 
+  const setCatalogClaim = useCallback((fid: string, claim: CatalogClaim | null) => {
+    setCatalogClaims((prev) => {
+      const next = { ...prev };
+      if (claim === null) delete next[fid];
+      else next[fid] = claim;
+      return next;
+    });
+  }, []);
+
   const restoreStashed = useCallback(
     (fid: string) => {
       if (fid in stash) {
@@ -110,9 +122,10 @@ export function useFillSession(draftId: string, definition: Definition) {
     setSaving(true);
     setConflict(null);
     try {
-      const d = await api.saveDraft(draft.id, { expectedRevision: revision, answers, stash });
+      const d = await api.saveDraft(draft.id, { expectedRevision: revision, answers, stash, catalogClaims });
       setDraft(d);
       setRevision(d.revision);
+      if (d.catalogClaims) setCatalogClaims(d.catalogClaims);
       setLastSavedAt(new Date().toLocaleTimeString());
       return d;
     } catch (e: unknown) {
@@ -127,7 +140,7 @@ export function useFillSession(draftId: string, definition: Definition) {
     } finally {
       setSaving(false);
     }
-  }, [draft, revision, answers, stash]);
+  }, [draft, revision, answers, stash, catalogClaims]);
 
   const reload = useCallback(async () => {
     setConflict(null);
@@ -135,7 +148,7 @@ export function useFillSession(draftId: string, definition: Definition) {
   }, [refresh]);
 
   return {
-    draft, answers, stash, revision, loading, error, conflict, saving, lastSavedAt,
+    draft, answers, stash, catalogClaims, setCatalogClaim, revision, loading, error, conflict, saving, lastSavedAt,
     local, setAnswer, restoreStashed, save, reload, setError, setAnswers,
   };
 }

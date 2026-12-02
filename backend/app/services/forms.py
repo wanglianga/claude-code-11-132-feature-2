@@ -9,7 +9,7 @@ from fastapi import HTTPException
 
 from ..core import engine as eng
 from ..core.model import compute_graph, validate_definitions
-from ..core.seed import HOUSEHOLD_FORM_ID, sample_definition
+from ..core.seed import HOUSEHOLD_FORM_ID, CATALOG_FORM_ID, sample_definition, catalog_sample_definition
 from ..db import get_pool
 
 
@@ -82,6 +82,72 @@ def bootstrap_sample():
                 (
                     str(vid),
                     str(HOUSEHOLD_FORM_ID),
+                    1,
+                    json.dumps(definition, ensure_ascii=False),
+                    eng.definition_hash(definition),
+                    "compiled",
+                    "admin",
+                ),
+            )
+        conn.commit()
+    build_plan(str(vid))
+
+
+def bootstrap_catalog_sample():
+    """Insert the city -> service-point remote-options demo as a published v1."""
+    with get_pool().connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT pg_advisory_xact_lock(720132002)")
+            cur.execute("SELECT id FROM form_definition WHERE id = %s", (str(CATALOG_FORM_ID),))
+            if cur.fetchone():
+                cur.execute(
+                    "SELECT id FROM form_version WHERE form_id=%s ORDER BY revision LIMIT 1",
+                    (str(CATALOG_FORM_ID),),
+                )
+                existing = cur.fetchone()
+                if existing is None:
+                    vid = uuid.uuid4()
+                    definition = catalog_sample_definition()
+                    cur.execute(
+                        "INSERT INTO form_version "
+                        "(id,form_id,revision,definition,definition_hash,published_engine,created_by) "
+                        "VALUES (%s,%s,1,%s,%s,'compiled','admin') ON CONFLICT DO NOTHING",
+                        (str(vid), str(CATALOG_FORM_ID), json.dumps(definition, ensure_ascii=False),
+                         eng.definition_hash(definition)),
+                    )
+                    conn.commit()
+                    build_plan(str(vid))
+                else:
+                    latest = str(existing[0])
+                    conn.commit()
+                    with get_pool().connection() as c2:
+                        with c2.cursor() as cur2:
+                            cur2.execute("SELECT status FROM plan_entry WHERE version_id=%s", (latest,))
+                            pr = cur2.fetchone()
+                    if not pr or pr[0] != "ready":
+                        build_plan(latest)
+                return
+            definition = catalog_sample_definition()
+            cur.execute(
+                "INSERT INTO form_definition (id,name,description,definition,revision,status,updated_by) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                (
+                    str(CATALOG_FORM_ID),
+                    "社区办事点预约登记（远程目录竞态演示）",
+                    "城市 → 办事点依赖式远程选项：三页本地目录、乱序/失败/换版模拟、提交时同版本权威复核。不连接外部系统。",
+                    json.dumps(definition, ensure_ascii=False),
+                    1,
+                    "published",
+                    "admin",
+                ),
+            )
+            vid = uuid.uuid4()
+            cur.execute(
+                "INSERT INTO form_version (id,form_id,revision,definition,definition_hash,published_engine,created_by) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                (
+                    str(vid),
+                    str(CATALOG_FORM_ID),
                     1,
                     json.dumps(definition, ensure_ascii=False),
                     eng.definition_hash(definition),

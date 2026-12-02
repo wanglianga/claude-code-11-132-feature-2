@@ -172,6 +172,7 @@ function FillWorkspace({
         versionId,
         answers: session.answers,
         stash: session.stash,
+        catalogClaims: session.catalogClaims,
       });
       setServerEval({
         visible: Object.keys(res.effective),

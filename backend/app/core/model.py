@@ -23,12 +23,13 @@ Condition expression: {kind: "and"|"or"|"not", items:[...]}
 Sufficiently expressive. Note: "not" negates its child expression.
 """
 
-FIELD_TYPES = {"text", "boolean", "single_select", "decimal"}
+FIELD_TYPES = {"text", "boolean", "single_select", "decimal", "remote_options"}
 NUM_OPS = {"lt", "le", "gt", "ge"}
 MAX_CONDITION_NODES = 200
 MAX_FIELDS = 100
 MAX_DECIMAL_SCALE = 6
 MAX_DECIMAL_INT_DIGITS = 12
+REMOTE_LOAD_MODES = {"serial", "parallel"}
 
 
 def err(code: str, message: str, **extra):
@@ -148,6 +149,29 @@ def validate_definitions(fields: list) -> list:
             scale = f.get("scale")
             if not isinstance(scale, int) or isinstance(scale, bool) or not (0 <= scale <= MAX_DECIMAL_SCALE):
                 errors.append(err("scale", f"字段 {fid} 的 scale 必须是 0..{MAX_DECIMAL_SCALE} 的整数", fieldId=fid))
+        elif ftype == "remote_options":
+            rb = f.get("remote")
+            if not isinstance(rb, dict):
+                errors.append(err("remote_binding", f"远程选项字段 {fid} 缺少 remote 目录绑定", fieldId=fid))
+            else:
+                cid = rb.get("catalogId")
+                if not isinstance(cid, str) or not cid.strip():
+                    errors.append(err("remote_catalog", f"字段 {fid} 的 remote.catalogId 必须是非空字符串", fieldId=fid))
+                pid = rb.get("parentFieldId")
+                if not isinstance(pid, str) or not pid.strip():
+                    errors.append(err("remote_parent", f"字段 {fid} 的 remote.parentFieldId 必须是非空字段 id", fieldId=fid))
+                mode = rb.get("mode", "parallel")
+                if mode not in REMOTE_LOAD_MODES:
+                    errors.append(err("remote_mode", f"字段 {fid} 的 remote.mode 必须是 serial 或 parallel", fieldId=fid))
+                pages = rb.get("candidatePages", 3)
+                if not isinstance(pages, int) or isinstance(pages, bool) or not (1 <= pages <= 12):
+                    errors.append(err("remote_pages", f"字段 {fid} 的 remote.candidatePages 必须是 1..12 的整数", fieldId=fid))
+                retries = rb.get("maxRetries", 2)
+                if not isinstance(retries, int) or isinstance(retries, bool) or not (0 <= retries <= 5):
+                    errors.append(err("remote_retries", f"字段 {fid} 的 remote.maxRetries 必须是 0..5 的整数", fieldId=fid))
+                timeout = rb.get("timeoutMs", 9000)
+                if not isinstance(timeout, int) or isinstance(timeout, bool) or not (500 <= timeout <= 60000):
+                    errors.append(err("remote_timeout", f"字段 {fid} 的 remote.timeoutMs 必须是 500..60000 的整数", fieldId=fid))
         if not is_condition_shape_ok(f.get("condition")):
             errors.append(err("condition_shape", f"字段 {fid} 的显示条件结构不合法", fieldId=fid))
         elif _count_nodes(f.get("condition")) > MAX_CONDITION_NODES:
@@ -168,6 +192,34 @@ def validate_definitions(fields: list) -> list:
                 continue
             reftype = ids[ref].get("type")
             _check_operand_types(f.get("condition"), ref, ids[ref], fid, errors)
+
+    # Remote-options binding cross-checks: registered fixed catalog + real parent.
+    for fid, f in ids.items():
+        if not isinstance(f, dict) or f.get("type") != "remote_options":
+            continue
+        rb = f.get("remote") or {}
+        cid = rb.get("catalogId")
+        if isinstance(cid, str) and cid.strip():
+            from ..catalog.service import CATALOGS
+
+            if cid not in CATALOGS:
+                errors.append(
+                    err("remote_catalog_unknown",
+                        f"字段 {fid} 绑定的固定目录 {cid!r} 未在服务端注册；只允许使用已发布的固定目录协议，不能拼接任意 URL",
+                        fieldId=fid, catalogId=cid)
+                )
+        pid = rb.get("parentFieldId")
+        if isinstance(pid, str) and pid.strip():
+            if pid == fid:
+                errors.append(err("remote_parent_self", f"远程选项字段 {fid} 不能以自身作为父字段", fieldId=fid))
+            elif pid not in ids:
+                errors.append(err("remote_parent_unknown", f"字段 {fid} 的父字段 {pid} 不存在", fieldId=fid, refId=pid))
+            elif ids[pid].get("type") != "single_select":
+                errors.append(
+                    err("remote_parent_type",
+                        f"字段 {fid} 的父字段 {pid} 必须是 single_select（具有固定有效取值集合），当前类型为 {ids[pid].get('type')}",
+                        fieldId=fid, refId=pid)
+                )
 
     # Cycle detection (Kahn)
     nodes = set(ids.keys())
@@ -210,6 +262,10 @@ def _check_operand_types(cond, ref_id, ref_field, owner_id, errors):
             elif ref_type == "single_select":
                 vals = {o.get("value") for o in ref_field.get("options") or [] if isinstance(o, dict)}
                 ok = isinstance(op, str) and op in vals
+            elif ref_type == "remote_options":
+                # Remote identities are catalog-version dependent; at design time we
+                # only require a non-empty string identity literal.
+                ok = isinstance(op, str) and bool(op.strip())
             elif ref_type == "decimal":
                 try:
                     _parse_decimal_literal(op, ref_field.get("scale", 0))

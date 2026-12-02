@@ -7,13 +7,16 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from typing import Any
 
 from . import auth, db
 from .core import engine as eng
 from .core.model import compute_graph, validate_definitions
-from .core.seed import HOUSEHOLD_FORM_ID, sample_definition
+from .core.seed import HOUSEHOLD_FORM_ID, CATALOG_FORM_ID, sample_definition
+from .catalog.service import CatalogError
+from .catalog.routes import catalog_router, sim_router
 from .services import forms as forms_svc
 from .services import drafts as drafts_svc
 from .services import submissions as subs_svc
@@ -28,6 +31,7 @@ ENGINE_LABEL = "interpreted+compiled-verified"
 async def lifespan(app: FastAPI):
     db.get_pool()
     forms_svc.bootstrap_sample()
+    forms_svc.bootstrap_catalog_sample()
     yield
     db.close_pool()
 
@@ -40,6 +44,17 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(catalog_router)
+app.include_router(sim_router)
+
+
+@app.exception_handler(CatalogError)
+async def catalog_error_handler(_request, exc: CatalogError):
+    return JSONResponse(
+        status_code=exc.status,
+        content={"detail": {"code": exc.code, "message": exc.message, **exc.extra}},
+    )
 
 
 class DefinitionBody(BaseModel):
@@ -66,12 +81,14 @@ class CreateDraftBody(BaseModel):
     versionId: str
     answers: dict[str, Any] = Field(default_factory=dict)
     stash: dict[str, Any] = Field(default_factory=dict)
+    catalogClaims: dict[str, Any] = Field(default_factory=dict)
 
 
 class SaveDraftStateBody(BaseModel):
     expectedRevision: int
     answers: dict[str, Any] = Field(default_factory=dict)
     stash: dict[str, Any] = Field(default_factory=dict)
+    catalogClaims: dict[str, Any] = Field(default_factory=dict)
 
 
 class SubmitBody(BaseModel):
@@ -80,6 +97,7 @@ class SubmitBody(BaseModel):
     versionId: str | None = None
     answers: dict[str, Any] = Field(default_factory=dict)
     stash: dict[str, Any] = Field(default_factory=dict)
+    catalogClaims: dict[str, Any] = Field(default_factory=dict)
 
 
 class BenchBody(BaseModel):
@@ -116,6 +134,8 @@ def meta():
         "noticeNo": "XJ-2026-0001",
         "engine": ENGINE_LABEL,
         "sampleFormId": str(HOUSEHOLD_FORM_ID),
+        "catalogFormId": str(CATALOG_FORM_ID),
+        "catalogProtocol": "catalog-page-v1",
     }
 
 
@@ -206,7 +226,7 @@ def preview_form(form_id: str, body: AnswersBody, user=Depends(auth.current_user
 
 @app.post("/api/drafts", status_code=201)
 def create_draft(body: CreateDraftBody, user=Depends(auth.current_user)):
-    return drafts_svc.create_draft(body.versionId, body.answers, body.stash, user["username"])
+    return drafts_svc.create_draft(body.versionId, body.answers, body.stash, body.catalogClaims, user["username"])
 
 
 @app.get("/api/drafts/{draft_id}")
@@ -216,7 +236,9 @@ def get_draft(draft_id: str, user=Depends(auth.current_user)):
 
 @app.put("/api/drafts/{draft_id}")
 def save_draft(draft_id: str, body: SaveDraftStateBody, user=Depends(auth.current_user)):
-    return drafts_svc.save_draft(draft_id, body.expectedRevision, body.answers, body.stash)
+    return drafts_svc.save_draft(
+        draft_id, body.expectedRevision, body.answers, body.stash, body.catalogClaims
+    )
 
 
 # ---------------------------------------------------------------- submissions
@@ -225,7 +247,8 @@ def save_draft(draft_id: str, body: SaveDraftStateBody, user=Depends(auth.curren
 @app.post("/api/drafts/{draft_id}/submit")
 def submit_draft(draft_id: str, body: SubmitBody, user=Depends(auth.current_user)):
     return subs_svc.submit(
-        draft_id, body.requestNo, body.draftRevision, body.answers, body.stash, user["username"], body.versionId
+        draft_id, body.requestNo, body.draftRevision, body.answers, body.stash, user["username"],
+        body.versionId, body.catalogClaims,
     )
 
 

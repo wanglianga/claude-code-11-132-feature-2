@@ -1,0 +1,314 @@
+{
+  "protocol": "catalog-page-v1",
+  "catalogs": [
+    {
+      "catalogId": "service-points",
+      "title": "社区办事点目录（项目本地模拟目录）",
+      "description": "随项目分发的固定目录数据，按父字段（城市）有效值、目录版本与显式页号分页；不连接任何外部政务系统或账号。",
+      "pageSize": 3,
+      "filterField": "city",
+      "versions": [
+        { "version": "sp-cat-v1", "label": "2026 春季版", "releasedAt": "2026-01-10" },
+        { "version": "sp-cat-v2", "label": "2026 冬季版", "releasedAt": "2026-11-20" }
+      ],
+      "defaultActiveVersion": "sp-cat-v1",
+      "filters": {
+        "city_a": { "label": "城市A · 东城区" },
+        "city_b": { "label": "城市B · 西城区" }
+      },
+      "data": {
+        "sp-cat-v1": {
+          "city_a": [
+            [
+              {
+                "id": "SP-A-001",
+                "label": "东城区政务服务中心",
+                "eligible": true,
+                "qualification": "可办理社保、医保、民政综合事项",
+                "address": "东城区幸福路 12 号"
+              },
+              {
+                "id": "SP-A-002",
+                "label": "街道便民服务中心",
+                "eligible": true,
+                "qualification": "可办理居住登记、计生证明",
+                "address": "东城区东安街 8 号"
+              },
+              {
+                "id": "SP-A-003",
+                "label": "东华门便民服务点",
+                "eligible": true,
+                "qualification": "仅提供咨询与材料预审",
+                "address": "东华门胡同 3 号"
+              }
+            ],
+            [
+              {
+                "id": "SP-A-004",
+                "label": "景山街道办事站",
+                "eligible": false,
+                "qualification": "",
+                "eligibilityReason": "系统升级中，预计 2026-12-05 恢复取号",
+                "address": "景山东街 21 号"
+              },
+              {
+                "id": "SP-A-005",
+                "label": "安定门政务服务分中心",
+                "eligible": true,
+                "qualification": "可办理不动产查询、公积金业务",
+                "address": "安定门内大街 66 号"
+              },
+              {
+                "id": "SP-A-006",
+                "label": "北新桥便民服务中心",
+                "eligible": true,
+                "qualification": "可办理社保代缴、老年人优待证",
+                "address": "北新桥头条 9 号"
+              }
+            ],
+            [
+              {
+                "id": "SP-A-007",
+                "label": "东直门交通枢纽服务点",
+                "eligible": true,
+                "qualification": "可办理交通卡与票务咨询",
+                "address": "东直门枢纽 B1 层"
+              },
+              {
+                "id": "SP-A-008",
+                "label": "和平里街道办事大厅",
+                "eligible": true,
+                "qualification": "可办理户籍、身份证业务",
+                "address": "和平里西街 18 号"
+              },
+              {
+                "id": "SP-A-009",
+                "label": "前门社区服务站",
+                "eligible": true,
+                "qualification": "仅受理本社区居民事项",
+                "address": "前门大街 45 号"
+              }
+            ]
+          ],
+          "city_b": [
+            [
+              {
+                "id": "SP-B-001",
+                "label": "西城区政务服务中心",
+                "eligible": true,
+                "qualification": "可办理社保、医保、民政综合事项",
+                "address": "西城区西直门外南路 1 号"
+              },
+              {
+                "id": "SP-B-002",
+                "label": "街道便民服务中心",
+                "eligible": true,
+                "qualification": "可办理居住登记、计生证明",
+                "address": "西城区西单北大街 22 号"
+              },
+              {
+                "id": "SP-B-003",
+                "label": "金融街便民服务点",
+                "eligible": true,
+                "qualification": "企业开办咨询、税务材料预审",
+                "address": "金融大街 25 号"
+              }
+            ],
+            [
+              {
+                "id": "SP-B-004",
+                "label": "月坛街道办事站",
+                "eligible": true,
+                "qualification": "可办理就业登记、残联事项",
+                "address": "月坛南街 7 号"
+              },
+              {
+                "id": "SP-B-005",
+                "label": "展览路便民服务中心",
+                "eligible": false,
+                "qualification": "",
+                "eligibilityReason": "线路改造，暂停现场取号（可线上预约）",
+                "address": "展览路 14 号"
+              },
+              {
+                "id": "SP-B-006",
+                "label": "德胜街道服务大厅",
+                "eligible": true,
+                "qualification": "可办理户籍、居住证业务",
+                "address": "德胜门外大街 3 号"
+              }
+            ],
+            [
+              {
+                "id": "SP-B-007",
+                "label": "什刹海社区服务站",
+                "eligible": true,
+                "qualification": "仅受理本社区居民事项",
+                "address": "什刹海西河沿 12 号"
+              },
+              {
+                "id": "SP-B-008",
+                "label": "大栅栏政务分中心",
+                "eligible": true,
+                "qualification": "可办理工商咨询、食品经营预审",
+                "address": "大栅栏街 33 号"
+              },
+              {
+                "id": "SP-B-009",
+                "label": "广安门外便民点",
+                "eligible": true,
+                "qualification": "可办理社保认证、老年卡",
+                "address": "广安门外大街 201 号"
+              }
+            ]
+          ]
+        },
+        "sp-cat-v2": {
+          "city_a": [
+            [
+              {
+                "id": "SP-A-001",
+                "label": "东城区政务服务中心",
+                "eligible": true,
+                "qualification": "v2：新增不动产联动办理窗口",
+                "address": "东城区幸福路 12 号"
+              },
+              {
+                "id": "SP-A-010",
+                "label": "街道便民服务中心",
+                "eligible": true,
+                "qualification": "v2 新址：可办理居住登记、计生证明、出入境预审",
+                "address": "东城区朝内大街 199 号（原东安街 8 号网点已撤销）"
+              },
+              {
+                "id": "SP-A-003",
+                "label": "东华门便民服务点",
+                "eligible": true,
+                "qualification": "仅提供咨询与材料预审",
+                "address": "东华门胡同 3 号"
+              }
+            ],
+            [
+              {
+                "id": "SP-A-005",
+                "label": "安定门政务服务分中心",
+                "eligible": true,
+                "qualification": "可办理不动产查询、公积金业务",
+                "address": "安定门内大街 66 号"
+              },
+              {
+                "id": "SP-A-006",
+                "label": "北新桥便民服务中心",
+                "eligible": true,
+                "qualification": "可办理社保代缴、老年人优待证",
+                "address": "北新桥头条 9 号"
+              },
+              {
+                "id": "SP-A-011",
+                "label": "新街口街道办事点",
+                "eligible": true,
+                "qualification": "v2 新增：可办理婚登预约、婚姻档案查询",
+                "address": "西直门内大街 172 号"
+              }
+            ],
+            [
+              {
+                "id": "SP-A-008",
+                "label": "和平里街道办事大厅",
+                "eligible": true,
+                "qualification": "可办理户籍、身份证业务",
+                "address": "和平里西街 18 号"
+              },
+              {
+                "id": "SP-A-009",
+                "label": "前门社区服务站",
+                "eligible": true,
+                "qualification": "仅受理本社区居民事项",
+                "address": "前门大街 45 号"
+              },
+              {
+                "id": "SP-A-012",
+                "label": "永定门外政务服务点",
+                "eligible": false,
+                "qualification": "",
+                "eligibilityReason": "v2 新增网点，电梯施工中，暂不接待行动不便申请者",
+                "address": "永定门外大街 88 号"
+              }
+            ]
+          ],
+          "city_b": [
+            [
+              {
+                "id": "SP-B-001",
+                "label": "西城区政务服务中心",
+                "eligible": true,
+                "qualification": "可办理社保、医保、民政综合事项",
+                "address": "西城区西直门外南路 1 号"
+              },
+              {
+                "id": "SP-B-002",
+                "label": "街道便民服务中心",
+                "eligible": true,
+                "qualification": "可办理居住登记、计生证明",
+                "address": "西城区西单北大街 22 号"
+              },
+              {
+                "id": "SP-B-003",
+                "label": "金融街便民服务点",
+                "eligible": true,
+                "qualification": "企业开办咨询、税务材料预审",
+                "address": "金融大街 25 号"
+              }
+            ],
+            [
+              {
+                "id": "SP-B-004",
+                "label": "月坛街道办事站",
+                "eligible": true,
+                "qualification": "可办理就业登记、残联事项",
+                "address": "月坛南街 7 号"
+              },
+              {
+                "id": "SP-B-005",
+                "label": "展览路便民服务中心",
+                "eligible": true,
+                "qualification": "线路改造完成，恢复现场取号",
+                "address": "展览路 14 号"
+              },
+              {
+                "id": "SP-B-006",
+                "label": "德胜街道服务大厅",
+                "eligible": true,
+                "qualification": "可办理户籍、居住证业务",
+                "address": "德胜门外大街 3 号"
+              }
+            ],
+            [
+              {
+                "id": "SP-B-007",
+                "label": "什刹海社区服务站",
+                "eligible": true,
+                "qualification": "仅受理本社区居民事项",
+                "address": "什刹海西河沿 12 号"
+              },
+              {
+                "id": "SP-B-008",
+                "label": "大栅栏政务分中心",
+                "eligible": true,
+                "qualification": "可办理工商咨询、食品经营预审",
+                "address": "大栅栏街 33 号"
+              },
+              {
+                "id": "SP-B-010",
+                "label": "广安门外便民点",
+                "eligible": true,
+                "qualification": "v2 更名：可办理社保认证、老年卡、残疾人两项补贴",
+                "address": "广安门外大街 201 号"
+              }
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}

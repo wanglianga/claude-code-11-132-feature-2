@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS draft (
     version_id     uuid NOT NULL REFERENCES form_version(id) ON DELETE CASCADE,
     answers        jsonb NOT NULL DEFAULT '{}'::jsonb,
     stash          jsonb NOT NULL DEFAULT '{}'::jsonb,
+    catalog_claims jsonb NOT NULL DEFAULT '{}'::jsonb,
     revision       integer NOT NULL DEFAULT 0,
     created_by     text NOT NULL DEFAULT '',
     created_at     timestamptz NOT NULL DEFAULT now(),
@@ -123,6 +124,11 @@ def _install_schema(pool: ConnectionPool):
         _configure(conn)
         with conn.cursor() as cur:
             cur.execute(SCHEMA_SQL)
+            # Idempotent upgrade for schemas created by earlier deliveries.
+            cur.execute(
+                "ALTER TABLE draft ADD COLUMN IF NOT EXISTS catalog_claims "
+                "jsonb NOT NULL DEFAULT '{}'::jsonb"
+            )
         conn.commit()
 
 

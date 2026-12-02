@@ -102,6 +102,13 @@ def canonical_value(field: dict, raw):
         if not isinstance(raw, str) or raw not in vals:
             return False, None, "select_value", f"选项值 {raw!r} 不在该字段的可选列表中"
         return True, raw, None, None
+    if ftype == "remote_options":
+        # The logical answer is the catalog option identity (stable id). Membership
+        # in a catalog version is checked authoritatively at submit by the catalog
+        # service, so the engine only enforces the scalar identity shape here.
+        if not isinstance(raw, str) or not raw.strip() or len(raw) > 96:
+            return False, None, "remote_value", "远程选项字段只接受目录选项身份字符串"
+        return True, raw, None, None
     if ftype == "decimal":
         if isinstance(raw, float) or isinstance(raw, bool):
             return False, None, "decimal_float", "十进制字段禁止二进制浮点/布尔输入"

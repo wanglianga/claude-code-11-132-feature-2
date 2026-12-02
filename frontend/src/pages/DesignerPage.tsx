@@ -173,9 +173,9 @@ export function DesignerPage({ formId }: { formId: string }) {
               />
             ))}
             <div className="row wrap" style={{ marginTop: 14 }}>
-              {(["text", "boolean", "single_select", "decimal"] as FieldType[]).map((t) => (
+              {(["text", "boolean", "single_select", "decimal", "remote_options"] as FieldType[]).map((t) => (
                 <button key={t} className="btn" onClick={() => add(t)}>
-                  + {t === "text" ? "文本" : t === "boolean" ? "布尔" : t === "single_select" ? "单选" : "十进制数"}
+                  + {t === "text" ? "文本" : t === "boolean" ? "布尔" : t === "single_select" ? "单选" : t === "decimal" ? "十进制数" : "远程目录选项"}
                 </button>
               ))}
             </div>
@@ -342,6 +342,7 @@ function PreviewPane({
     return {
       answers: previewAnswers,
       stash: {},
+      catalogClaims: {},
       revision: 0,
       loading: false,
       error: null,
@@ -356,6 +357,7 @@ function PreviewPane({
         else next[fid] = v;
         setPreviewAnswers(next);
       },
+      setCatalogClaim: () => {},
       restoreStashed: () => {},
       save: async () => {},
       reload: async () => {},

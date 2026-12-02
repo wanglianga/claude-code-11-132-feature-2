@@ -8,6 +8,7 @@ import { DesignerPage } from "./pages/DesignerPage";
 import { FillPage } from "./pages/FillPage";
 import { SubmissionsPage } from "./pages/SubmissionsPage";
 import { LabPage } from "./pages/LabPage";
+import { CatalogLabPage } from "./pages/CatalogLabPage";
 
 interface Parsed {
   page: string;
@@ -50,11 +51,12 @@ export default function App() {
     { key: "design", label: "设计", href: "#/design", glyph: "✎", hint: "发布版本" },
     { key: "fill", label: "填写", href: "#/fill", glyph: "▤" },
     { key: "submissions", label: "提交列表", href: "#/submissions", glyph: "☰" },
+    { key: "catalog", label: "目录竞态演练", href: "#/catalog", glyph: "🗂", hint: "远程选项" },
     { key: "lab", label: "验证实验室", href: "#/lab", glyph: "⚗" },
   ];
 
   const activeKey =
-    route.page === "design" || route.page === "fill" || route.page === "submissions" || route.page === "lab"
+    route.page === "design" || route.page === "fill" || route.page === "submissions" || route.page === "lab" || route.page === "catalog"
       ? route.page
       : "home";
 
@@ -108,6 +110,7 @@ export default function App() {
                 {activeKey === "design" && "设计登记表"}
                 {activeKey === "fill" && "填写登记表"}
                 {activeKey === "submissions" && "提交列表"}
+                {activeKey === "catalog" && "目录竞态与换版演练"}
                 {activeKey === "lab" && "验证实验室"}
               </strong>
             </div>
@@ -125,6 +128,8 @@ export default function App() {
               <FillLanding />
             ) : route.page === "submissions" ? (
               <SubmissionsPage />
+            ) : route.page === "catalog" ? (
+              <CatalogLabPage />
             ) : route.page === "lab" ? (
               <LabPage />
             ) : (

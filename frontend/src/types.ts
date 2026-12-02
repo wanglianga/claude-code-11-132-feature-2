@@ -1,8 +1,88 @@
-export type FieldType = "text" | "boolean" | "single_select" | "decimal";
+export type FieldType = "text" | "boolean" | "single_select" | "decimal" | "remote_options";
 
 export interface FieldOption {
   value: string;
   label: string;
+}
+
+export type RemoteLoadMode = "serial" | "parallel";
+
+/** Fixed binding of a remote_options field to a registered local catalog. */
+export interface RemoteBinding {
+  catalogId: string;
+  parentFieldId: string;
+  mode?: RemoteLoadMode;
+  candidatePages?: number;
+  maxRetries?: number;
+  timeoutMs?: number;
+}
+
+/** Receipt pinned at catalog load time; carried with the draft/submission. */
+export interface CatalogClaim {
+  catalogId: string;
+  version: string;
+  filter: string;
+  optionId: string;
+  label?: string;
+  status?: "confirmed" | "stale";
+  reason?: string;
+}
+
+export interface CatalogOption {
+  id: string;
+  label: string;
+  eligible: boolean;
+  qualification?: string;
+  address?: string;
+  eligibilityReason?: string;
+  page?: number;
+}
+
+export interface CatalogPage {
+  protocol: string;
+  catalogId: string;
+  version: string;
+  versionStatus?: string;
+  filter: string;
+  filterLabel?: string;
+  page: number;
+  totalPages: number;
+  pageSize?: number;
+  items: CatalogOption[];
+  duplicated?: boolean;
+  sim?: { simId?: string; attempt?: number; delayMs?: number } | null;
+}
+
+export interface CatalogVersionInfo {
+  version: string;
+  label?: string;
+  releasedAt?: string;
+  status: "active" | "retired" | "available" | "unknown";
+}
+
+export interface CatalogManifest {
+  protocol: string;
+  catalogId: string;
+  title: string;
+  description?: string;
+  pageSize: number;
+  filterField?: string;
+  filters?: { value: string; label: string }[];
+  activeVersion: string;
+  versions: CatalogVersionInfo[];
+}
+
+export interface CatalogVerifyResult {
+  catalogId: string;
+  filter: string;
+  version: string;
+  versionStatus: string;
+  currentVersion: string;
+  optionId: string;
+  valid: boolean;
+  code: string;
+  message: string;
+  option: (CatalogOption & { page?: number }) | null;
 }
 
 export type CondExpr =
@@ -22,6 +102,7 @@ export interface FieldDef {
   condition: CondExpr | null;
   options?: FieldOption[];
   scale?: number;
+  remote?: RemoteBinding;
 }
 
 export interface Definition {
@@ -91,6 +172,7 @@ export interface Draft {
   versionRevision: number;
   answers: Record<string, unknown>;
   stash: Record<string, unknown>;
+  catalogClaims?: Record<string, CatalogClaim>;
   revision: number;
   createdBy: string;
   createdAt: string;

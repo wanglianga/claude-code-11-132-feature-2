@@ -2,6 +2,7 @@
 import uuid
 
 HOUSEHOLD_FORM_ID = uuid.UUID("00000000-0000-4000-8000-000000000001")
+CATALOG_FORM_ID = uuid.UUID("00000000-0000-4000-8000-000000000002")
 
 HOUSEHOLD_FIELDS = [
     {
@@ -94,6 +95,74 @@ def sample_definition():
     return {
         "schemaVersion": 1,
         "fields": HOUSEHOLD_FIELDS,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Dependent remote-options demo: city (fixed single_select) -> service point
+# (remote_options backed by the bundled 3-page local catalog). The catalog data
+# lives in app/catalog/data/service_points.json and is served by app/catalog.
+# ---------------------------------------------------------------------------
+
+CATALOG_FIELDS = [
+    {
+        "id": "city",
+        "label": "所在城市",
+        "position": 0,
+        "type": "single_select",
+        "required": True,
+        "condition": None,
+        "options": [
+            {"value": "city_a", "label": "城市A · 东城区"},
+            {"value": "city_b", "label": "城市B · 西城区"},
+        ],
+    },
+    {
+        "id": "service_point",
+        "label": "办事点（远程分页目录）",
+        "position": 1,
+        "type": "remote_options",
+        "required": True,
+        "condition": None,
+        "remote": {
+            "catalogId": "service-points",
+            "parentFieldId": "city",
+            # Default loading organization: parallel fan-out over the fixed
+            # candidate pages, merged back in page-cursor order. The field UI also
+            # offers a serial mode; both retry pages independently.
+            "mode": "parallel",
+            "candidatePages": 3,
+            "maxRetries": 2,
+            "timeoutMs": 9000,
+        },
+    },
+    {
+        "id": "point_specific_note",
+        "label": "特定办事点说明（仅选中 SP-A-001 时显示）",
+        "position": 2,
+        "type": "text",
+        "required": False,
+        "condition": {
+            "kind": "equals",
+            "fieldId": "service_point",
+            "operand": "SP-A-001",
+        },
+    },
+    {
+        "id": "visit_note",
+        "label": "办理备注",
+        "position": 3,
+        "type": "text",
+        "required": False,
+        "condition": None,
+    },
+]
+
+
+def catalog_sample_definition():
+    return {
+        "schemaVersion": 1,
+        "fields": CATALOG_FIELDS,
     }
 
 
